@@ -9,17 +9,15 @@ import { MarketingContent } from '@/components/marketing-content';
 import { Button } from '@/components/ui/button';
 import { Share2 } from 'lucide-react';
 import { notFound } from 'next/navigation';
-import type { SuggestEpisodeClipsOutput } from '@/ai/flows/suggest-episode-clips';
-import { suggestEpisodeClips } from '@/ai/flows/suggest-episode-clips';
-import type { GenerateMarketingCopyOutput } from '@/ai/flows/generate-marketing-copy';
-import { generateMarketingCopy } from '@/ai/flows/generate-marketing-copy';
+import type { ProcessEpisodeOutput } from '@/ai/flows/process-episode';
+import { processEpisode } from '@/ai/flows/process-episode';
+
 
 type Episode = (typeof episodes)[0];
 
 export default function EpisodePage({ params }: { params: { id: string } }) {
   const [episode, setEpisode] = useState<Episode | undefined>(undefined);
-  const [clips, setClips] = useState<SuggestEpisodeClipsOutput | null>(null);
-  const [marketing, setMarketing] = useState<GenerateMarketingCopyOutput | null>(null);
+  const [aiContent, setAiContent] = useState<ProcessEpisodeOutput | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -33,18 +31,13 @@ export default function EpisodePage({ params }: { params: { id: string } }) {
     const fetchAiContent = async () => {
       setLoading(true);
       try {
-        const [clipsResult, marketingResult] = await Promise.all([
-          suggestEpisodeClips({ transcript: transcriptText }),
-          generateMarketingCopy({
+        const result = await processEpisode({
             transcript: transcriptText,
             episodeTitle: currentEpisode.title,
-            episodeSummary: 'A summary would go here.', // Placeholder summary
             brandVoice: 'Witty and informative',
             targetAudience: 'Tech enthusiasts and developers',
-          }),
-        ]);
-        setClips(clipsResult);
-        setMarketing(marketingResult);
+        });
+        setAiContent(result);
       } catch (error) {
         console.error("Failed to fetch AI content:", error);
         // Optionally, set an error state to show in the UI
@@ -83,7 +76,7 @@ export default function EpisodePage({ params }: { params: { id: string } }) {
             <InteractiveTranscript transcript={transcriptText} />
         </div>
         <div className="lg:col-span-1">
-            <MarketingContent clips={clips} marketing={marketing} loading={loading} />
+            <MarketingContent clips={aiContent?.clips} marketing={aiContent?.marketing} loading={loading} />
         </div>
       </main>
     </div>
