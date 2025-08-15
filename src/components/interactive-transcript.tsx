@@ -1,8 +1,12 @@
-import { transcriptText } from '@/lib/mock-data'
+
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 
-export function InteractiveTranscript() {
+interface InteractiveTranscriptProps {
+  transcript: string;
+}
+
+export function InteractiveTranscript({ transcript }: InteractiveTranscriptProps) {
   return (
     <Card className="h-full flex flex-col">
       <CardHeader>
@@ -10,7 +14,7 @@ export function InteractiveTranscript() {
       </CardHeader>
       <CardContent className="flex-1">
         <Textarea
-          defaultValue={transcriptText}
+          defaultValue={transcript}
           className="h-full resize-none text-base leading-relaxed"
           aria-label="Episode Transcript"
         />
