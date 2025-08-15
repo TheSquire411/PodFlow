@@ -38,7 +38,7 @@ const ProcessEpisodeInputSchema = z.object({
 });
 export type ProcessEpisodeInput = z.infer<typeof ProcessEpisodeInputSchema>;
 
-export const ProcessEpisodeOutputSchema = z.object({
+const ProcessEpisodeOutputSchema = z.object({
   clips: z.custom<SuggestEpisodeClipsOutput>().optional(),
   summary: z.custom<GenerateEpisodeSummaryOutput>().optional(),
   marketing: z.custom<GenerateMarketingCopyOutput>().optional(),
