@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, ChangeEvent, useRef } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -14,13 +14,43 @@ import {
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { UploadCloud, PlusCircle } from 'lucide-react'
+import { useAuth } from '@/lib/auth'
+import { addEpisode } from '@/lib/episodes'
+import { useToast } from '@/hooks/use-toast'
+import type { User } from 'firebase/auth'
 
 export function UploadDialog() {
+  const [user, setUser] = useState<User | null>(null);
   const [isUploading, setIsUploading] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
 
-  const handleUpload = (e: FormEvent) => {
-    e.preventDefault()
+  useState(() => {
+    const unsubscribe = useAuth(setUser);
+    return () => unsubscribe();
+  });
+
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setFileName(file.name);
+      await handleUpload(file);
+    }
+  }
+
+  const handleUpload = async (file: File) => {
+    if (!user) {
+        toast({
+            title: "Authentication Error",
+            description: "You must be logged in to upload an episode.",
+            variant: "destructive",
+        });
+        return;
+    }
+
     setIsUploading(true)
     const interval = setInterval(() => {
       setProgress((prev) => {
@@ -31,15 +61,39 @@ export function UploadDialog() {
         return prev + 5
       })
     }, 200)
+
+    try {
+        await addEpisode(user, file.name);
+        toast({
+            title: "Upload Successful",
+            description: `${file.name} is now processing.`,
+        });
+    } catch (error) {
+        toast({
+            title: "Upload Failed",
+            description: error.message,
+            variant: "destructive",
+        });
+        clearInterval(interval);
+        setProgress(0);
+        setIsUploading(false);
+    }
   }
 
   const resetState = () => {
     setIsUploading(false)
     setProgress(0)
+    setFileName(null);
+    if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+    }
   }
 
   return (
-    <Dialog onOpenChange={(open) => !open && resetState()}>
+    <Dialog open={isOpen} onOpenChange={(open) => {
+        setIsOpen(open);
+        if (!open) resetState();
+    }}>
       <DialogTrigger asChild>
         <Button>
           <PlusCircle className="mr-2" />
@@ -67,12 +121,15 @@ export function UploadDialog() {
                   </p>
                   <p className="text-xs text-muted-foreground">MP3, WAV, or M4A (MAX. 500MB)</p>
                 </div>
-                <input id="dropzone-file" type="file" className="hidden" onChange={handleUpload} />
+                <input ref={fileInputRef} id="dropzone-file" type="file" className="hidden" onChange={handleFileChange} />
               </label>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center w-full h-64">
-              <p className="mb-2 text-sm text-muted-foreground">Uploading your episode...</p>
+              <p className="mb-2 text-sm text-muted-foreground">
+                {progress < 100 ? 'Uploading and processing...' : 'Processing complete!'}
+              </p>
+               {fileName && <p className="text-sm font-medium mb-4">{fileName}</p>}
               <Progress value={progress} className="w-[60%]" />
               <p className="mt-2 text-sm font-bold">{progress}%</p>
             </div>
@@ -84,9 +141,9 @@ export function UploadDialog() {
               <Button type="button">Done</Button>
             </DialogClose>
           ) : (
-            <Button type="button" disabled={isUploading} onClick={handleUpload}>
-              Upload
-            </Button>
+             <DialogClose asChild>
+                <Button type="button" variant="ghost">Cancel</Button>
+             </DialogClose>
           )}
         </DialogFooter>
       </DialogContent>

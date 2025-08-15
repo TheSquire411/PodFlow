@@ -1,3 +1,7 @@
+
+'use client';
+
+import { useState, useEffect } from 'react';
 import Link from 'next/link'
 import {
   Table,
@@ -17,9 +21,59 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { episodes } from '@/lib/mock-data'
+import { useAuth } from '@/lib/auth';
+import type { User } from 'firebase/auth';
+import { getEpisodes, type Episode } from '@/lib/episodes';
+import { Skeleton } from './ui/skeleton';
+
+function EpisodeListSkeleton() {
+    return (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[60%]">Title</TableHead>
+              <TableHead>Date</TableHead>
+              <TableHead>Duration</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {[...Array(5)].map((_, i) => (
+              <TableRow key={i}>
+                <TableCell><Skeleton className="h-5 w-3/4" /></TableCell>
+                <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+                <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
+                <TableCell className="text-right"><Skeleton className="h-8 w-16" /></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+    )
+}
 
 export function EpisodeList() {
+  const [user, setUser] = useState<User | null>(null);
+  const [episodes, setEpisodes] = useState<Episode[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = useAuth(async (firebaseUser) => {
+        setUser(firebaseUser);
+        if (firebaseUser) {
+            setLoading(true);
+            const userEpisodes = await getEpisodes(firebaseUser);
+            setEpisodes(userEpisodes);
+            setLoading(false);
+        } else {
+            setEpisodes([]);
+            setLoading(false);
+        }
+    });
+    return () => unsubscribe();
+  }, []);
+
   const getBadgeVariant = (status: string) => {
     switch (status) {
       case 'PROCESSED':
@@ -39,6 +93,7 @@ export function EpisodeList() {
         <CardTitle className="font-headline">Your Episodes</CardTitle>
       </CardHeader>
       <CardContent>
+       {loading ? <EpisodeListSkeleton /> : (
         <Table>
           <TableHeader>
             <TableRow>
@@ -68,7 +123,7 @@ export function EpisodeList() {
                   ) : (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
+                        <Button variant="ghost" size="icon" disabled={episode.status === 'PROCESSING'}>
                           <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -85,6 +140,13 @@ export function EpisodeList() {
             ))}
           </TableBody>
         </Table>
+       )}
+       {!loading && episodes.length === 0 && (
+          <div className="text-center text-muted-foreground py-12">
+            <p>You haven't uploaded any episodes yet.</p>
+            <p>Click "Upload Episode" to get started.</p>
+          </div>
+        )}
       </CardContent>
     </Card>
   )
