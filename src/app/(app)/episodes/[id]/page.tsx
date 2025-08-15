@@ -13,39 +13,62 @@ import type { SuggestEpisodeClipsOutput } from '@/ai/flows/suggest-episode-clips
 import { suggestEpisodeClips } from '@/ai/flows/suggest-episode-clips';
 import type { GenerateMarketingCopyOutput } from '@/ai/flows/generate-marketing-copy';
 import { generateMarketingCopy } from '@/ai/flows/generate-marketing-copy';
-import { Skeleton } from '@/components/ui/skeleton';
+
+type Episode = (typeof episodes)[0];
 
 export default function EpisodePage({ params }: { params: { id: string } }) {
-  const episode = episodes.find(ep => ep.id === params.id);
+  const [episode, setEpisode] = useState<Episode | undefined>(undefined);
   const [clips, setClips] = useState<SuggestEpisodeClipsOutput | null>(null);
   const [marketing, setMarketing] = useState<GenerateMarketingCopyOutput | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const currentEpisode = episodes.find(ep => ep.id === params.id);
+    if (!currentEpisode) {
+      notFound();
+      return;
+    }
+    setEpisode(currentEpisode);
+
     const fetchAiContent = async () => {
       setLoading(true);
-      const [clipsResult, marketingResult] = await Promise.all([
-        suggestEpisodeClips({ transcript: transcriptText }),
-        generateMarketingCopy({
-          transcript: transcriptText,
-          episodeTitle: episode?.title || '',
-          episodeSummary: 'A summary would go here.', // Placeholder summary
-          brandVoice: 'Witty and informative',
-          targetAudience: 'Tech enthusiasts and developers',
-        }),
-      ]);
-      setClips(clipsResult);
-      setMarketing(marketingResult);
-      setLoading(false);
+      try {
+        const [clipsResult, marketingResult] = await Promise.all([
+          suggestEpisodeClips({ transcript: transcriptText }),
+          generateMarketingCopy({
+            transcript: transcriptText,
+            episodeTitle: currentEpisode.title,
+            episodeSummary: 'A summary would go here.', // Placeholder summary
+            brandVoice: 'Witty and informative',
+            targetAudience: 'Tech enthusiasts and developers',
+          }),
+        ]);
+        setClips(clipsResult);
+        setMarketing(marketingResult);
+      } catch (error) {
+        console.error("Failed to fetch AI content:", error);
+        // Optionally, set an error state to show in the UI
+      } finally {
+        setLoading(false);
+      }
     };
 
-    if (episode) {
-      fetchAiContent();
-    }
-  }, [episode]);
+    fetchAiContent();
+  }, [params.id]);
 
+  if (!episode && !loading) {
+     notFound();
+  }
+  
   if (!episode) {
-    notFound();
+    return (
+       <div className="container mx-auto px-4 py-8 h-full flex flex-col">
+          <PageHeader
+            title="Loading..."
+            description="Fetching episode details..."
+          />
+        </div>
+    );
   }
 
   return (
