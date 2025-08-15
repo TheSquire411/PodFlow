@@ -1,4 +1,6 @@
+
 import { AppSidebar } from '@/components/app-sidebar'
+import { AuthGuard } from '@/components/auth-guard'
 import {
   SidebarProvider,
   Sidebar,
@@ -11,9 +13,11 @@ export default function AppLayout({
   children: React.ReactNode
 }) {
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>{children}</SidebarInset>
-    </SidebarProvider>
+    <AuthGuard>
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>{children}</SidebarInset>
+      </SidebarProvider>
+    </AuthGuard>
   )
 }
